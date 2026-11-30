@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from typing import Literal
 
@@ -23,12 +22,16 @@ class ContactCreate(BaseModel):
     message: str = Field(min_length=10, max_length=1000)
     consent: bool
 
+    # reCAPTCHA verification token
+    recaptcha_token: str = Field(min_length=1)
+
     @field_validator("full_name")
     @classmethod
     def validate_name(cls, value):
         if not any(char.isalpha() for char in value):
             raise ValueError("Please enter a valid name.")
         return value
+
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, value):
@@ -36,7 +39,9 @@ class ContactCreate(BaseModel):
             return None
 
         if len(value) != 10 or not value.isascii() or not value.isdigit():
-            raise ValueError("Phone number must contain exactly 10 digits.")
+            raise ValueError(
+                "Phone number must contain exactly 10 digits."
+            )
 
         return value
 

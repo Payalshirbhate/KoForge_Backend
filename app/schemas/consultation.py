@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from typing import Literal
 
@@ -6,7 +5,7 @@ from pydantic import (
     BaseModel, EmailStr, Field,
     ConfigDict, field_validator
 )
-import re
+
 
 class ConsultationCreate(BaseModel):
 
@@ -98,6 +97,9 @@ class ConsultationCreate(BaseModel):
 
     preferred_date_time: datetime | None = None
 
+    # reCAPTCHA verification token
+    recaptcha_token: str = Field(min_length=1)
+
     # Custom Validations
     @field_validator("phone")
     @classmethod
@@ -168,6 +170,7 @@ class ConsultationCreate(BaseModel):
             )
 
         return value
+
 
 class ConsultationResponse(BaseModel):
 

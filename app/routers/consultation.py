@@ -18,9 +18,10 @@ from app.services.file_upload import (
     save_consultation_attachment,
     BASE_DIR
 )
-from app.config import settings
 from app.services.email_service import send_email
 from app.services.email_routing import get_consultation_receiver
+from app.services.recaptcha_service import verify_recaptcha
+
 
 router = APIRouter(
     prefix="/api/consultation",
@@ -35,7 +36,9 @@ def save_consultation(
     db: Session
 ):
     new_request = ConsultationRequest(
-        **consultation.model_dump(),
+        **consultation.model_dump(
+            exclude={"recaptcha_token"}
+        ),
         attachment_path=attachment_path
     )
 
@@ -177,7 +180,7 @@ KoForge Notification System
 """
 
     receiver_email = get_consultation_receiver(
-    consultation.required_service
+        consultation.required_service
     )
 
     background_tasks.add_task(
@@ -186,10 +189,11 @@ KoForge Notification System
         company_subject,
         company_body
     )
-        # 2. Customer acknowledgement email
+
+    # 2. Customer acknowledgement email
     customer_subject = (
-            "Consultation Request Received - KoForge"
-        )
+        "Consultation Request Received - KoForge"
+    )
 
     customer_body = f"""
 Dear {consultation.contact_name_designation},
@@ -268,6 +272,11 @@ async def create_consultation(
                     )
                 )
 
+                # Verify reCAPTCHA before saving attachment
+                await verify_recaptcha(
+                    consultation.recaptcha_token
+                )
+
                 if attachment is not None:
                     if not isinstance(attachment, UploadFile):
                         raise HTTPException(
@@ -289,6 +298,11 @@ async def create_consultation(
                 ConsultationCreate.model_validate_json(
                     await request.body()
                 )
+            )
+
+            # Verify reCAPTCHA for JSON requests
+            await verify_recaptcha(
+                consultation.recaptcha_token
             )
 
         else:

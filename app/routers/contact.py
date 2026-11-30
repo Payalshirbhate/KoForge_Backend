@@ -7,12 +7,14 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
 
 from app.database import get_db
 from app.models.contact import ContactEnquiry
 from app.schemas.contact import ContactCreate, ContactResponse
 from app.config import settings
 from app.services.email_service import send_email
+from app.services.recaptcha_service import verify_recaptcha
 
 
 router = APIRouter(
@@ -21,24 +23,26 @@ router = APIRouter(
 )
 
 
-@router.post(
-    "",
-    response_model=ContactResponse,
-    status_code=status.HTTP_201_CREATED
-)
-def create_contact(
+def save_contact_enquiry(
     contact: ContactCreate,
-    background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db)
+    db: Session
 ):
     new_enquiry = ContactEnquiry(
-        **contact.model_dump()
+        **contact.model_dump(
+            exclude={"recaptcha_token"}
+        )
     )
 
     try:
         db.add(new_enquiry)
         db.commit()
         db.refresh(new_enquiry)
+
+        return ContactResponse(
+            id=new_enquiry.id,
+            message="Enquiry submitted successfully.",
+            created_at=new_enquiry.created_at
+        )
 
     except SQLAlchemyError:
         db.rollback()
@@ -47,7 +51,29 @@ def create_contact(
             detail="Unable to save contact enquiry."
         )
 
-    # 1. Company notification email
+
+@router.post(
+    "",
+    response_model=ContactResponse,
+    status_code=status.HTTP_201_CREATED
+)
+async def create_contact(
+    contact: ContactCreate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db)
+):
+
+    # Step 1: Verify reCAPTCHA before saving data
+    await verify_recaptcha(contact.recaptcha_token)
+
+    # Step 2: Save verified enquiry in PostgreSQL
+    response = await run_in_threadpool(
+        save_contact_enquiry,
+        contact,
+        db
+    )
+
+    # Step 3: Company notification email
     company_subject = (
         f"New Contact Enquiry - {contact.subject} | KoForge"
     )
@@ -57,14 +83,14 @@ Dear KoForge Team,
 
 A new contact enquiry has been received.
 
-Enquiry ID: {new_enquiry.id}
+Enquiry ID: {response.id}
 Full Name: {contact.full_name}
 Email: {contact.email}
 Phone: {contact.phone or 'Not provided'}
 Company: {contact.company or 'Not provided'}
 Subject: {contact.subject}
 Consent: {'Yes' if contact.consent else 'No'}
-Submitted At: {new_enquiry.created_at}
+Submitted At: {response.created_at}
 
 Customer Message:
 {contact.message}
@@ -82,7 +108,7 @@ KoForge Notification System
         company_body
     )
 
-    # 2. Customer acknowledgement email
+    # Step 4: Customer acknowledgement email
     customer_subject = "Thank You for Contacting KoForge"
 
     customer_body = f"""
@@ -96,7 +122,7 @@ regarding {contact.subject}.
 Our team will review your message and
 get back to you shortly.
 
-Enquiry Reference ID: {new_enquiry.id}
+Enquiry Reference ID: {response.id}
 
 Thank you for your interest in KoForge.
 
@@ -111,8 +137,5 @@ Team KoForge
         customer_body
     )
 
-    return ContactResponse(
-        id=new_enquiry.id,
-        message="Enquiry submitted successfully.",
-        created_at=new_enquiry.created_at
-    )
+    # Step 5: Return success response
+    return response

@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     SOFTWARE_RECEIVER_EMAIL: EmailStr | None = None
     INTEGRATION_RECEIVER_EMAIL: EmailStr | None = None
     MAINTENANCE_RECEIVER_EMAIL: EmailStr | None = None
+    RECAPTCHA_SECRET_KEY: SecretStr
 
     model_config = SettingsConfigDict(
         env_file=".env"
