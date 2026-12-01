@@ -8,6 +8,9 @@ from app.database import Base
 from app.config import settings
 from app.models.contact import ContactEnquiry
 from app.models.consultation import ConsultationRequest
+from app.models.user import User, HRProfile
+from app.models.job import Job
+from app.models.application import Application, StatusHistory
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

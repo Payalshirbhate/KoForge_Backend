@@ -1,5 +1,6 @@
 .env
 uploads/
+private_uploads/
 
 # Backend
 venv/

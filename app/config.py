@@ -1,5 +1,9 @@
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import SecretStr, EmailStr
+
+
+ENV_FILE_PATH = Path(__file__).resolve().parents[1] / ".env"
 
 
 class Settings(BaseSettings):
@@ -17,6 +21,7 @@ class Settings(BaseSettings):
     # Default Enquiry Recipients
     CONTACT_RECEIVER_EMAIL: EmailStr
     CONSULTATION_RECEIVER_EMAIL: EmailStr
+    CAREERS_RECEIVER_EMAIL: EmailStr | None = None
 
     # Service-Based Email Recipients
     ENGINEERING_RECEIVER_EMAIL: EmailStr | None = None
@@ -26,8 +31,20 @@ class Settings(BaseSettings):
     MAINTENANCE_RECEIVER_EMAIL: EmailStr | None = None
     RECAPTCHA_SECRET_KEY: SecretStr
 
+    # JWT & Recruitment Configuration
+    JWT_SECRET_KEY: SecretStr
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    CORS_ORIGINS: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:5174,http://127.0.0.1:5174"
+    )
+    PUBLIC_UPLOAD_DIR: str = "uploads"
+    PRIVATE_MEDIA_DIR: str = "private_uploads"
+
     model_config = SettingsConfigDict(
-        env_file=".env"
+        env_file=str(ENV_FILE_PATH)
     )
 
 
